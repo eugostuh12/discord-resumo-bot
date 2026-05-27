@@ -2,7 +2,7 @@ import discord
 from discord import app_commands
 import os
 from dotenv import load_dotenv
-import google.generativeai as genai
+from google import genai
 
 load_dotenv()
 
@@ -10,8 +10,8 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 MENSAGENS_PADRAO = int(os.getenv("MENSAGENS_PADRAO", 15))
 
-genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-2.0-flash')
+# Novo cliente Gemini
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -40,21 +40,25 @@ async def resumir(interaction: discord.Interaction, quantidade: int = None):
 
     historico = []
     for msg in reversed(messages):
-        if msg.content.strip():
+        if msg.content and msg.content.strip():
             autor = msg.author.display_name or msg.author.name
             historico.append(f"{autor}: {msg.content.strip()}")
 
     texto = "\n".join(historico)
 
     prompt = f"""Você é um ótimo resumidor de conversas do Discord.
-Resuma de forma clara, objetiva e em português brasileiro o que as pessoas estavam falando:
+Resuma de forma clara, objetiva e natural em português brasileiro o que as pessoas estavam falando:
 
 {texto}
 
 Resumo:"""
 
     try:
-        response = model.generate_content(prompt)
+        response = client.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=prompt
+        )
+        
         resumo = response.text.strip()
 
         embed = discord.Embed(
@@ -65,6 +69,7 @@ Resumo:"""
         embed.set_footer(text=f"Últimas {len(messages)} mensagens • #{channel.name}")
 
         await interaction.followup.send(embed=embed)
+
     except Exception as e:
         await interaction.followup.send(f"❌ Erro ao gerar resumo: {str(e)}")
 
